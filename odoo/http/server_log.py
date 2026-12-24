@@ -31,6 +31,7 @@ from .requestlib import DEFAULT_MAX_CONTENT_LENGTH, MAX_FORM_SIZE
 __all__ = (
     'http_log',
     'reset_thread_info',
+    'server_timing',
 )
 
 _HTTP_FORMAT = '%(remote_addr)s %(ident)s %(http_auth)s [%(date)s] "%(http_request_line)s" %(http_response_status)s %(http_response_body)s %(query_count)s %(query_time)s %(remaining_time)s %(cursor_mode)s'
@@ -95,6 +96,17 @@ def run_in_isolated_context(callback, /, *a, **kw):
         current_thread.cursor_mode = cursor_mode
         current_thread.rpc_model_method = rpc_model_method
         current_thread.req_ident = req_ident
+
+
+def server_timing() -> bytes:
+    """Format the timings of the current request, in milliseconds."""
+    current_thread = threading.current_thread()
+    total = (real_time() - current_thread.perf_t0) * 1000
+    query = current_thread.query_time * 1000
+    return (
+        f'query;dur={query:.3f};desc={current_thread.query_count}, '
+        f'remaining;dur={total - query:.3f}, total;dur={total:.3f}'
+    ).encode('ascii')
 
 
 def http_log(
